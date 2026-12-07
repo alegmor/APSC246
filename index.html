@@ -51,7 +51,7 @@
         <option value="sin">Example 2: odd extension, sine series</option>
       </select>
     </label>
-    <label>Number of terms n =
+    <label>Number of terms =
       <span id="nval">1</span>
       <input type="range" id="n" min="1" max="60" value="1">
     </label>
@@ -72,7 +72,7 @@
   <div class="note" id="note"></div>
   <div id="coefs"></div>
 </main>
-<footer>Partial sum S<sub>n</sub> uses terms 1 to n. Example 2 is drawn with L = 4, as in the tutorial handout.</footer>
+<footer>The partial sum adds the terms from n = 1 up to the number of terms chosen with the slider. Example 2 is drawn with L = 4, as in the tutorial handout.</footer>
 
 <script>
 (function () {
@@ -93,7 +93,7 @@
       b: n => 1 / n,
       w: 1,
       points: [[2, 0.5 * (PI - 2), "t = 2"], [2 * PI, 0, "t = 2π"], [8, 0.5 * (3 * PI - 8), "t = 8"]],
-      formula: n => String.raw`$$S_{${n}}(t)=\sum_{k=1}^{${n}}\frac{\sin kt}{k}=\sin t${n >= 2 ? String.raw`+\frac{\sin 2t}{2}` : ""}${n >= 3 ? String.raw`+\frac{\sin 3t}{3}` : ""}${n > 3 ? String.raw`+\cdots` : ""}$$`,
+      formula: n => String.raw`$$S_{${n}}(t)=\sum_{n=1}^{${n}}\frac{\sin nt}{n}=\sin t${n >= 2 ? String.raw`+\frac{\sin 2t}{2}` : ""}${n >= 3 ? String.raw`+\frac{\sin 3t}{3}` : ""}${n > 3 ? String.raw`+\cdots` : ""}$$`,
       note: String.raw`$f(t)=\tfrac12(\pi-t)$ for $0\le t\le 2\pi$, repeated every $2\pi$. The sawtooth is odd, so the series has only sines: $a_0=a_n=0$, $b_n=\tfrac1n$.
         At the jumps ($t=0,\ 2\pi,\ 4\pi$) every partial sum equals $0$, the average of $-\tfrac{\pi}{2}$ and $\tfrac{\pi}{2}$. Near each jump the partial sums overshoot by about $9\%$ of the jump, however many terms are used (the Gibbs phenomenon).`,
       table: n => [["$b_n$", k => (1 / k)]]
@@ -109,7 +109,7 @@
       b: n => 0,
       w: PI / L,
       points: [[0, 1, "x = 0"]],
-      formula: n => String.raw`$$S_{${n}}(x)=\frac23+\sum_{k=1}^{${n}}\frac{4(-1)^{k+1}}{(k\pi)^2}\cos\left(\frac{k\pi x}{L}\right)$$`,
+      formula: n => String.raw`$$S_{${n}}(x)=\frac23+\sum_{n=1}^{${n}}\frac{4(-1)^{n+1}}{(n\pi)^2}\cos\left(\frac{n\pi x}{L}\right)$$`,
       note: String.raw`$f(x)=1-\left(\frac{x}{L}\right)^2$ on $0\le x\le L$, mirrored across the vertical axis (even extension). The even extension has no jumps, so the coefficients $a_n$ shrink like $\tfrac{1}{n^2}$ and a few terms already give a good fit.`,
       table: n => [["$a_n$", k => 4 * (k % 2 ? 1 : -1) / (k * PI) ** 2]]
     },
@@ -125,7 +125,7 @@
       b: n => 2 / (n * PI) + 4 * (1 - (n % 2 ? -1 : 1)) / (n * PI) ** 3,
       w: PI / L,
       points: [[-2 * L, 0, ""], [0, 0, "x = 0"], [2 * L, 0, ""]],
-      formula: n => String.raw`$$S_{${n}}(x)=\sum_{k=1}^{${n}}\left[\frac{2}{k\pi}+\frac{4\left(1-(-1)^k\right)}{(k\pi)^3}\right]\sin\left(\frac{k\pi x}{L}\right)$$`,
+      formula: n => String.raw`$$S_{${n}}(x)=\sum_{n=1}^{${n}}\left[\frac{2}{n\pi}+\frac{4\left(1-(-1)^n\right)}{(n\pi)^3}\right]\sin\left(\frac{n\pi x}{L}\right)$$`,
       note: String.raw`$f(x)=1-\left(\frac{x}{L}\right)^2$ on $0\le x\le L$, mirrored and flipped (odd extension). It jumps from $-1$ to $1$ at $x=0,\ \pm 2L$, so the coefficients $b_n$ shrink only like $\tfrac1n$, convergence is slower, and the overshoot near the jumps does not go away.
         At the jumps the series gives $0$, the average of $-1$ and $1$.`,
       table: n => [["$b_n$", k => 2 / (k * PI) + 4 * (1 - (k % 2 ? -1 : 1)) / (k * PI) ** 3]]
