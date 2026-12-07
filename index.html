@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fourier series partial sums | APSC 246 Tutorial 12</title>
+<style>
+  :root { --navy:#002145; --blue:#0055b7; --red:#c8102e; --grey:#6b7280; --bg:#f7f9fc; --line:#d7dee8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color:#1f2937; background:#fff; }
+  header { background:#fff; color:var(--navy); padding:16px 24px 10px; max-width:1100px; margin:0 auto; }
+  header h1 { margin:0; font-size:20px; font-weight:600; }
+  header p { margin:4px 0 0; font-size:14px; color:#374151; }
+  main { max-width:1100px; margin:0 auto; padding:18px 24px 32px; }
+  .controls { display:flex; flex-wrap:wrap; gap:18px 28px; align-items:center; background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 18px; }
+  .controls label { font-size:15px; display:flex; align-items:center; gap:8px; }
+  select, button { font:inherit; font-size:15px; padding:5px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; }
+  button:hover, select:hover { border-color:var(--blue); }
+  input[type=range] { width:260px; accent-color:var(--blue); }
+  #nval { display:inline-block; min-width:2.2em; font-weight:700; color:var(--blue); font-size:18px; text-align:right; }
+  .formula { margin:14px 0 4px; font-size:17px; text-align:center; min-height:60px; }
+  .canvas-wrap { position:relative; width:100%; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  canvas { display:block; width:100%; height:440px; }
+  .legend { display:flex; gap:22px; justify-content:center; font-size:14px; margin-top:10px; flex-wrap:wrap; }
+  .legend span::before { content:""; display:inline-block; width:22px; height:3px; margin-right:6px; vertical-align:middle; background:currentColor; }
+  .legend .f { color:var(--red); }
+  .legend .s { color:var(--blue); }
+  .legend .p { color:#111; }
+  .legend .p::before { width:9px; height:9px; border-radius:50%; }
+  .note { font-size:16px; color:#1f2937; background:#fff; padding:4px 0; margin-top:16px; line-height:1.75; }
+  table { border-collapse:collapse; margin-top:10px; font-size:14px; }
+  td, th { border:1px solid var(--line); padding:4px 10px; text-align:center; }
+  th { background:#fff; font-weight:600; }
+  footer { font-size:12.5px; color:var(--grey); text-align:center; padding:12px; }
+</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+</head>
+<body>
+<header>
+  <h1>Fourier series: partial sums</h1>
+  <p>APSC 246 System Dynamics, Tutorial 12. Move the slider to add terms to the series.</p>
+</header>
+<main>
+  <div class="controls">
+    <label>Function
+      <select id="example">
+        <option value="saw">Example 1: sawtooth, sine series</option>
+        <option value="cos">Example 2: even extension, cosine series</option>
+        <option value="sin">Example 2: odd extension, sine series</option>
+      </select>
+    </label>
+    <label>Number of terms n =
+      <span id="nval">1</span>
+      <input type="range" id="n" min="1" max="60" value="1">
+    </label>
+    <button id="play" type="button">Play</button>
+    <label><input type="checkbox" id="showf" checked> Show f</label>
+    <label id="ptsLabel"><input type="checkbox" id="showpts" checked> Convergence points</label>
+  </div>
+
+  <div class="formula" id="formula"></div>
+
+  <div class="canvas-wrap"><canvas id="plot" aria-label="Plot of the function and its Fourier partial sum"></canvas></div>
+  <div class="legend">
+    <span class="f" id="legF">f(t)</span>
+    <span class="s" id="legS">partial sum</span>
+    <span class="p" id="legP">value the series converges to</span>
+  </div>
+
+  <div class="note" id="note"></div>
+  <div id="coefs"></div>
+</main>
+<footer>Partial sum S<sub>n</sub> uses terms 1 to n. Example 2 is drawn with L = 4, as in the tutorial handout.</footer>
+
+<script>
+(function () {
+  const PI = Math.PI;
+  const L = 4;
+  const mod = (a, m) => ((a % m) + m) % m;
+
+  const examples = {
+    saw: {
+      xlabel: "t",
+      xmin: -1.1, xmax: 4 * PI + 0.5, ymin: -2.3, ymax: 2.3,
+      xticks: [[PI, "π"], [2 * PI, "2π"], [3 * PI, "3π"], [4 * PI, "4π"]],
+      yticks: [[PI / 2, "π/2"], [-PI / 2, "−π/2"]],
+      f: t => 0.5 * (PI - mod(t, 2 * PI)),
+      jumps: k => [0, 2 * PI, 4 * PI],
+      a0: 0,
+      a: n => 0,
+      b: n => 1 / n,
+      w: 1,
+      points: [[2, 0.5 * (PI - 2), "t = 2"], [2 * PI, 0, "t = 2π"], [8, 0.5 * (3 * PI - 8), "t = 8"]],
+      formula: n => String.raw`$$S_{${n}}(t)=\sum_{k=1}^{${n}}\frac{\sin kt}{k}=\sin t${n >= 2 ? String.raw`+\frac{\sin 2t}{2}` : ""}${n >= 3 ? String.raw`+\frac{\sin 3t}{3}` : ""}${n > 3 ? String.raw`+\cdots` : ""}$$`,
+      note: String.raw`$f(t)=\tfrac12(\pi-t)$ for $0\le t\le 2\pi$, repeated every $2\pi$. The sawtooth is odd, so the series has only sines: $a_0=a_n=0$, $b_n=\tfrac1n$.
+        At the jumps ($t=0,\ 2\pi,\ 4\pi$) every partial sum equals $0$, the average of $-\tfrac{\pi}{2}$ and $\tfrac{\pi}{2}$. Near each jump the partial sums overshoot by about $9\%$ of the jump, however many terms are used (the Gibbs phenomenon).`,
+      table: n => [["$b_n$", k => (1 / k)]]
+    },
+    cos: {
+      xlabel: "x",
+      xmin: -3 * L - 0.6, xmax: 3 * L + 0.6, ymin: -0.35, ymax: 1.35,
+      xticks: [[-2 * L, "−2L"], [-L, "−L"], [L, "L"], [2 * L, "2L"]],
+      yticks: [[1, "1"]],
+      f: x => { const u = mod(x + L, 2 * L) - L; return 1 - (u / L) ** 2; },
+      a0: 2 / 3,
+      a: n => 4 * (n % 2 ? 1 : -1) / (n * PI) ** 2,
+      b: n => 0,
+      w: PI / L,
+      points: [[0, 1, "x = 0"]],
+      formula: n => String.raw`$$S_{${n}}(x)=\frac23+\sum_{k=1}^{${n}}\frac{4(-1)^{k+1}}{(k\pi)^2}\cos\left(\frac{k\pi x}{L}\right)$$`,
+      note: String.raw`$f(x)=1-\left(\frac{x}{L}\right)^2$ on $0\le x\le L$, mirrored across the vertical axis (even extension). The even extension has no jumps, so the coefficients $a_n$ shrink like $\tfrac{1}{n^2}$ and a few terms already give a good fit.`,
+      table: n => [["$a_n$", k => 4 * (k % 2 ? 1 : -1) / (k * PI) ** 2]]
+    },
+    sin: {
+      xlabel: "x",
+      xmin: -3 * L - 0.6, xmax: 3 * L + 0.6, ymin: -1.45, ymax: 1.45,
+      xticks: [[-2 * L, "−2L"], [-L, "−L"], [L, "L"], [2 * L, "2L"]],
+      yticks: [[1, "1"], [-1, "−1"]],
+      f: x => { const u = mod(x + L, 2 * L) - L; return u >= 0 ? 1 - (u / L) ** 2 : -1 + (u / L) ** 2; },
+      jumps: k => [-2 * L, 0, 2 * L],
+      a0: 0,
+      a: n => 0,
+      b: n => 2 / (n * PI) + 4 * (1 - (n % 2 ? -1 : 1)) / (n * PI) ** 3,
+      w: PI / L,
+      points: [[-2 * L, 0, ""], [0, 0, "x = 0"], [2 * L, 0, ""]],
+      formula: n => String.raw`$$S_{${n}}(x)=\sum_{k=1}^{${n}}\left[\frac{2}{k\pi}+\frac{4\left(1-(-1)^k\right)}{(k\pi)^3}\right]\sin\left(\frac{k\pi x}{L}\right)$$`,
+      note: String.raw`$f(x)=1-\left(\frac{x}{L}\right)^2$ on $0\le x\le L$, mirrored and flipped (odd extension). It jumps from $-1$ to $1$ at $x=0,\ \pm 2L$, so the coefficients $b_n$ shrink only like $\tfrac1n$, convergence is slower, and the overshoot near the jumps does not go away.
+        At the jumps the series gives $0$, the average of $-1$ and $1$.`,
+      table: n => [["$b_n$", k => 2 / (k * PI) + 4 * (1 - (k % 2 ? -1 : 1)) / (k * PI) ** 3]]
+    }
+  };
+
+  const el = id => document.getElementById(id);
+  const canvas = el("plot"), ctx = canvas.getContext("2d");
+  const nInput = el("n"), sel = el("example");
+  let timer = null;
+
+  function partialSum(ex, n, x) {
+    let s = ex.a0;
+    for (let k = 1; k <= n; k++) {
+      const ak = ex.a(k), bk = ex.b(k);
+      if (ak) s += ak * Math.cos(k * ex.w * x);
+      if (bk) s += bk * Math.sin(k * ex.w * x);
+    }
+    return s;
+  }
+
+  function typeset() {
+    if (window.renderMathInElement) {
+      for (const id of ["formula", "note", "coefs"]) {
+        renderMathInElement(el(id), {delimiters: [{left: "$$", right: "$$", display: true}, {left: "$", right: "$", display: false}], throwOnError: false});
+      }
+    }
+  }
+
+  function draw() {
+    const ex = examples[sel.value];
+    const n = +nInput.value;
+    el("nval").textContent = n;
+    el("formula").innerHTML = ex.formula(n);
+    el("note").innerHTML = ex.note;
+    el("legF").textContent = ex.xlabel === "t" ? "f(t)" : "F(x), the extension";
+    el("legS").innerHTML = `partial sum S<sub>${n}</sub>`;
+    el("ptsLabel").style.display = ex.points ? "" : "none";
+    el("legP").style.display = el("showpts").checked ? "" : "none";
+    el("legF").style.display = el("showf").checked ? "" : "none";
+
+    // coefficient table, first 8 terms
+    const rows = ex.table(n);
+    const m = 8;
+    let html = `<table><tr><th>n</th>${Array.from({length: m}, (_, i) => `<th>${i + 1}</th>`).join("")}</tr>`;
+    for (const [name, fn] of rows) {
+      html += `<tr><th>${name}</th>${Array.from({length: m}, (_, i) => `<td style="${i < n ? "" : "color:#9ca3af"}">${fn(i + 1).toFixed(4)}</td>`).join("")}</tr>`;
+    }
+    el("coefs").innerHTML = html + "</table>";
+    typeset();
+
+    const dpr = window.devicePixelRatio || 1;
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    const pad = {l: 50, r: 24, t: 16, b: 34};
+    const X = x => pad.l + (x - ex.xmin) / (ex.xmax - ex.xmin) * (W - pad.l - pad.r);
+    const Y = y => pad.t + (ex.ymax - y) / (ex.ymax - ex.ymin) * (H - pad.t - pad.b);
+
+    // grid and axes
+    ctx.lineWidth = 1; ctx.strokeStyle = "#eef1f5";
+    for (const [v] of ex.xticks) { ctx.beginPath(); ctx.moveTo(X(v), pad.t); ctx.lineTo(X(v), H - pad.b); ctx.stroke(); }
+    for (const [v] of ex.yticks) { ctx.beginPath(); ctx.moveTo(pad.l, Y(v)); ctx.lineTo(W - pad.r, Y(v)); ctx.stroke(); }
+    ctx.strokeStyle = "#111"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(pad.l, Y(0)); ctx.lineTo(W - pad.r, Y(0)); ctx.stroke();
+    if (ex.xmin < 0) { ctx.beginPath(); ctx.moveTo(X(0), pad.t); ctx.lineTo(X(0), H - pad.b); ctx.stroke(); }
+    ctx.fillStyle = "#374151"; ctx.font = "13px system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (const [v, s] of ex.xticks) ctx.fillText(s, X(v), Y(0) + 5);
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    const yAxisX = ex.xmin < 0 ? X(0) : pad.l;
+    for (const [v, s] of ex.yticks) ctx.fillText(s, yAxisX - 6, Y(v));
+    ctx.textAlign = "left"; ctx.font = "italic 15px serif";
+    ctx.fillText(ex.xlabel, W - pad.r + 4 - 14, Y(0) - 12);
+
+    const N = Math.max(800, Math.floor(W * 2));
+
+    // f, broken at jumps
+    if (el("showf").checked) {
+      ctx.strokeStyle = "#c8102e"; ctx.lineWidth = 2.2; ctx.beginPath();
+      let prev = null;
+      for (let i = 0; i <= N; i++) {
+        const x = ex.xmin + (ex.xmax - ex.xmin) * i / N, y = ex.f(x);
+        if (prev !== null && Math.abs(y - prev) > 0.5) ctx.moveTo(X(x), Y(y)); else if (i === 0) ctx.moveTo(X(x), Y(y)); else ctx.lineTo(X(x), Y(y));
+        prev = y;
+      }
+      ctx.stroke();
+    }
+
+    // partial sum
+    ctx.strokeStyle = "#0055b7"; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const x = ex.xmin + (ex.xmax - ex.xmin) * i / N, y = partialSum(ex, n, x);
+      if (i === 0) ctx.moveTo(X(x), Y(y)); else ctx.lineTo(X(x), Y(y));
+    }
+    ctx.stroke();
+
+    // convergence points
+    if (el("showpts").checked && ex.points) {
+      ctx.fillStyle = "#111"; ctx.font = "13px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      for (const [x, y, lab] of ex.points) {
+        ctx.beginPath(); ctx.arc(X(x), Y(y), 5, 0, 2 * PI); ctx.fill();
+        if (lab) ctx.fillText(lab, X(x) + 7, Y(y) - 6);
+      }
+    }
+  }
+
+  nInput.addEventListener("input", draw);
+  sel.addEventListener("change", draw);
+  el("showf").addEventListener("change", draw);
+  el("showpts").addEventListener("change", draw);
+  window.addEventListener("resize", draw);
+  el("play").addEventListener("click", () => {
+    if (timer) { clearInterval(timer); timer = null; el("play").textContent = "Play"; return; }
+    el("play").textContent = "Pause";
+    if (+nInput.value >= +nInput.max) nInput.value = 1;
+    timer = setInterval(() => {
+      const v = +nInput.value;
+      if (v >= 30) { clearInterval(timer); timer = null; el("play").textContent = "Play"; return; }
+      nInput.value = v + 1; draw();
+    }, 350);
+  });
+  draw();
+  window.addEventListener("load", draw);
+})();
+</script>
+</body>
+</html>
